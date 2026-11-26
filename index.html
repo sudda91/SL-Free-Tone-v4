@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#080b10" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>SL Free Tone — Octapad</title>
+  <style>
+    :root {
+      --bg: #080b10;
+      --surface: #111722;
+      --surface-2: #182131;
+      --border: #26344d;
+      --text: #eef3ff;
+      --muted: #8fa1c2;
+      --accent: #00e5ff;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ok: #10b981;
+      --learn: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 35%, #16233b 0%, #080b10 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+
+    #splash.done {
+      display: none;
+    }
+
+    .logo {
+      font-size: clamp(2rem, 7vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--accent);
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #0c1018;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .status.on {
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.15);
+    }
+
+    button, select, input[type="text"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #fff;
+    }
+
+    button.edit-on {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #111;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 12px;
+      touch-action: none;
+    }
+
+    @media (max-width: 720px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .pad {
+      min-height: 155px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      touch-action: none;
+    }
+
+    .pad.hit {
+      background: #17324d;
+      border-color: var(--accent);
+    }
+
+    .pad.learning {
+      border-color: var(--learn);
+      background: #231436;
+    }
+
+    .pad-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .pad-title {
+      font-weight: 800;
+      font-size: 1rem;
+    }
+
+    .midi-tag {
+      font-size: 0.75rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #090d14;
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    .pad-sound {
+      font-size: 0.82rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 4px;
+      pointer-events: none;
+    }
+
+    .pad-info {
+      font-size: 0.74rem;
+      color: #6b7ea1;
+      pointer-events: none;
+    }
+
+    .edit-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      touch-action: auto;
+    }
+
+    body.editing .edit-panel {
+      display: flex;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .row input[type="range"] {
+      width: 58%;
+      accent-color: var(--accent);
+    }
+
+    .row select {
+      padding: 3px 6px;
+      font-size: 0.75rem;
+    }
+
+    .pick-file, .learn-btn, .swap-btn {
+      display: block;
+      width: 100%;
+      padding: 6px 8px;
+      text-align: center;
+      border-radius: 6px;
+      background: #202c40;
+      border: 1px solid #324463;
+      color: #fff;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .pick-file input {
+      display: none;
+    }
+
+    .learn-btn {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: rgba(168, 85, 247, 0.55);
+      color: #e9d5ff;
+    }
+
+    .learn-btn.active {
+      background: var(--learn);
+      border-color: var(--learn);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .swap-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .swap-row select {
+      flex: 1;
+      padding: 4px 6px;
+      font-size: 0.75rem;
+    }
+
+    .swap-btn {
+      width: auto;
+      padding: 4px 8px;
+      background: rgba(0, 229, 255, 0.14);
+      border-color: rgba(0, 229, 255, 0.4);
+      color: #a5f3fc;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="splash">
+    <div class="logo">SL FREE TONE</div>
+    <div class="sub">ZERO-LATENCY OCTAPAD • TAP TO START</div>
+  </div>
+
+  <div class="bar">
+    <div class="group">
+      <strong>SL Free Tone</strong>
+      <span id="otgStatus" class="status">OTG: Off</span>
+    </div>
+    <div class="group">
+      <button id="connectBtn" class="primary">Connect OTG</button>
+      <button id="editBtn">Edit Mode: OFF</button>
+    </div>
+  </div>
+
+  <div class="preset-row">
+    <select id="presetSelect"></select>
+    <button id="deletePresetBtn" class="danger">Delete</button>
+    <input id="presetNameInput" type="text" placeholder="Preset name" style="width: 140px;" />
+    <button id="savePresetBtn">Save Preset</button>
+  </div>
+
+  <main id="padGrid" class="grid"></main>
+
+  <script>
+    const DEFAULT_NOTES = [36, 38, 42, 46, 45, 47, 49, 51];
+    const PRESETS_KEY = "sl_free_tone_presets_v4";
+    const CURRENT_KEY = "sl_free_tone_current_v4";
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let ctx = null;
+
+    function getAudioCtx() {
+      if (!ctx) ctx = new AudioCtx({ latencyHint: "interactive" });
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function makeFallbackBuffer(audioCtx, idx) {
+      const len = Math.floor(audioCtx.sampleRate * 0.14);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const t = i / audioCtx.sampleRate;
+        const f = 130 + idx * 28;
+        ch[i] = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 22);
+      }
+      return buf;
+    }
+
+    function defaultPads() {
+      return Array.from({ length: 8 }, (_, i) => ({
+        name: `Pad ${i + 1}`,
+        midiNote: DEFAULT_NOTES[i],
+        pitch: 1.0,
+        volume: 0.85,
+        sensitivity: 1.0,
+        soundName: `Default Sound ${i + 1}`,
+        audioData: null
+      }));
+    }
+
+    let presets = {};
+    let currentName = "Preset 1";
+    let pads = defaultPads();
+    const buffers = new Array(8).fill(null);
+    let editing = false;
+    let learningPadIdx = null;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PRESETS_KEY) || "null");
+        if (saved && Object.keys(saved).length > 0) presets = saved;
+      } catch (_) {}
+
+      if (!Object.keys(presets).length) {
+        presets = { "Preset 1": defaultPads() };
+      }
+
+      const active = localStorage.getItem(CURRENT_KEY);
+      currentName = (active && presets[active]) ? active : Object.keys(presets)[0];
+      pads = JSON.parse(JSON.stringify(presets[currentName]));
+
+      pads.forEach((p, idx) => {
+        if (typeof p.midiNote !== "number") p.midiNote = DEFAULT_NOTES[idx];
+      });
+    }
+
+    function saveState() {
+      presets[currentName] = JSON.parse(JSON.stringify(pads));
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+      localStorage.setItem(CURRENT_KEY, currentName);
+    }
+
+    async function loadPadBuffer(i) {
+      const aCtx = getAudioCtx();
+      if (pads[i].audioData) {
+        try {
+          const res = await fetch(pads[i].audioData);
+          const arr = await res.arrayBuffer();
+          buffers[i] = await aCtx.decodeAudioData(arr);
+          return;
+        } catch (_) {}
+      }
+      buffers[i] = makeFallbackBuffer(aCtx, i);
+    }
+
+    async function loadAllBuffers() {
+      for (let i = 0; i < pads.length; i++) {
+        await loadPadBuffer(i);
+      }
+    }
+
+    const flashMap = new Map();
+    function flashPad(i) {
+      const el = document.querySelector(`.pad[data-i="${i}"]`);
+      if (!el) return;
+      el.classList.add("hit");
+      flashMap.set(i, performance.now() + 65);
+
+      if (!flashMap.has("running")) {
+        flashMap.set("running", true);
+        const tick = (now) => {
+          let active = false;
+          for (const [k, exp] of flashMap.entries()) {
+            if (k === "running") continue;
+            const node = document.querySelector(`.pad[data-i="${k}"]`);
+            if (now >= exp) {
+              if (node) node.classList.remove("hit");
+              flashMap.delete(k);
+            } else {
+              active = true;
+            }
+          }
+          if (active) requestAnimationFrame(tick);
+          else flashMap.delete("running");
+        };
+        requestAnimationFrame(tick);
+      }
+    }
+
+    function playPad(i, vel = 1.0) {
+      if (i < 0 || i >= pads.length) return;
+      const aCtx = getAudioCtx();
+      const buf = buffers[i] || makeFallbackBuffer(aCtx, i);
+      const p = pads[i];
+
+      const src = aCtx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = Math.max(0.25, Math.min(4.0, p.pitch));
+
+      const gain = aCtx.createGain();
+      gain.gain.value = Math.max(0, Math.min(1.5, p.volume * vel * p.sensitivity));
+
+      src.connect(gain);
+      gain.connect(aCtx.destination);
+      src.start(0);
+      flashPad(i);
+    }
+
+    async function swapPadSounds(idxA, idxB) {
+      if (idxA === idxB || idxA < 0 || idxB < 0 || idxA >= pads.length || idxB >= pads.length) return;
+      const fields = ["soundName", "audioData", "pitch", "volume", "sensitivity"];
+      for (const key of fields) {
+        const tmp = pads[idxA][key];
+        pads[idxA][key] = pads[idxB][key];
+        pads[idxB][key] = tmp;
+      }
+      saveState();
+      await loadPadBuffer(idxA);
+      await loadPadBuffer(idxB);
+      renderGrid();
+      if (editing) document.body.classList.add("editing");
+    }
+
+    function setLearnMode(idx) {
+      learningPadIdx = (learningPadIdx === idx) ? null : idx;
+      document.querySelectorAll(".pad").forEach((card, i) => {
+        card.classList.toggle("learning", i === learningPadIdx);
+      });
+      document.querySelectorAll(".learn-btn").forEach((btn) => {
+        const i = Number(btn.dataset.learn);
+        const isLearning = i === learningPadIdx;
+        btn.classList.toggle("active", isLearning);
+        btn.textContent = isLearning ? "Hit Pad Now..." : `MIDI Learn (Key: ${pads[i].midiNote})`;
+      });
+    }
+
+    const padGrid = document.getElementById("padGrid");
+
+    function renderGrid() {
+      padGrid.innerHTML = "";
+      pads.forEach((p, i) => {
+        const card = document.createElement("div");
+        card.className = "pad" + (learningPadIdx === i ? " learning" : "");
+        card.dataset.i = i;
+
+        const swapOptions = pads
+          .map((_, otherIdx) => otherIdx !== i ? `<option value="${otherIdx}">Pad ${otherIdx + 1}</option>` : "")
+          .join("");
+
+        card.innerHTML = `
+          <div>
+            <div class="pad-top">
+              <span class="pad-title">${p.name}</span>
+              <span class="midi-tag" id="midi-${i}">MIDI: ${p.midiNote}</span>
+            </div>
+            <div class="pad-sound" id="snd-${i}">${p.soundName}</div>
+          </div>
+          <div class="pad-info" id="info-${i}">
+            Pitch ${p.pitch.toFixed(2)}x | Vol ${Math.round(p.volume * 100)}% | Sens ${p.sensitivity.toFixed(2)}x
+          </div>
+
+          <div class="edit-panel" data-edit="1">
+            <label class="pick-file">
+              Select Sound
+              <input type="file" accept="audio/*" data-file="${i}" />
+            </label>
+
+            <div class="swap-row">
+              <span>Swap Sound:</span>
+              <select data-swap-target="${i}">${swapOptions}</select>
+              <button type="button" class="swap-btn" data-swap-btn="${i}">Swap</button>
+            </div>
+
+            <button type="button" class="learn-btn ${learningPadIdx === i ? "active" : ""}" data-learn="${i}">
+              ${learningPadIdx === i ? "Hit Pad Now..." : `MIDI Learn (Key: ${p.midiNote})`}
+            </button>
+
+            <div class="row">
+              <span>Pitch (${p.pitch.toFixed(2)}x)</span>
+              <input type="range" min="0.5" max="2.0" step="0.02" value="${p.pitch}" data-pitch="${i}" />
+            </div>
+
+            <div class="row">
+              <span>Volume (${Math.round(p.volume * 100)}%)</span>
+              <input type="range" min="0" max="1" step="0.02" value="${p.volume}" data-vol="${i}" />
+            </div>
+
+            <div class="row">
+              <span>Sens (${p.sensitivity.toFixed(2)}x)</span>
+              <input type="range" min="0.2" max="2.5" step="0.05" value="${p.sensitivity}" data-sens="${i}" />
+            </div>
+          </div>
+        `;
+
+        card.addEventListener("touchstart", (e) => {
+          if (e.target.closest("[data-edit]")) return;
+          e.preventDefault();
+          playPad(i, 1.0);
+        }, { passive: false });
+
+        card.addEventListener("mousedown", (e) => {
+          if (e.target.closest("[data-edit]")) return;
+          if (e.button === 0) playPad(i, 1.0);
+        });
+
+        padGrid.appendChild(card);
+      });
+
+      bindEditControls();
+    }
+
+    function refreshCardText(i) {
+      const p = pads[i];
+      const midiTag = document.getElementById(`midi-${i}`);
+      if (midiTag) midiTag.textContent = `MIDI: ${p.midiNote}`;
+      document.getElementById(`snd-${i}`).textContent = p.soundName;
+      document.getElementById(`info-${i}`).textContent =
+        `Pitch ${p.pitch.toFixed(2)}x | Vol ${Math.round(p.volume * 100)}% | Sens ${p.sensitivity.toFixed(2)}x`;
+      const learnBtn = document.querySelector(`.learn-btn[data-learn="${i}"]`);
+      if (learnBtn && learningPadIdx !== i) {
+        learnBtn.textContent = `MIDI Learn (Key: ${p.midiNote})`;
+      }
+    }
+
+    function bindEditControls() {
+      document.querySelectorAll('input[type="file"][data-file]').forEach(el => {
+        el.addEventListener("change", (e) => {
+          const i = Number(e.target.dataset.file);
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            pads[i].audioData = reader.result;
+            pads[i].soundName = file.name;
+            refreshCardText(i);
+            await loadPadBuffer(i);
+            saveState();
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      document.querySelectorAll('button[data-swap-btn]').forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          const idxA = Number(e.target.dataset.swapBtn);
+          const sel = document.querySelector(`select[data-swap-target="${idxA}"]`);
+          const idxB = sel ? Number(sel.value) : -1;
+          await swapPadSounds(idxA, idxB);
+        });
+      });
+
+      document.querySelectorAll('button[data-learn]').forEach(el => {
+        el.addEventListener("click", (e) => {
+          const i = Number(e.target.dataset.learn);
+          setLearnMode(i);
+        });
+      });
+
+      document.querySelectorAll('input[data-pitch]').forEach(el => {
+        el.addEventListener("input", (e) => {
+          const i = Number(e.target.dataset.pitch);
+          pads[i].pitch = parseFloat(e.target.value);
+          e.target.previousElementSibling.textContent = `Pitch (${pads[i].pitch.toFixed(2)}x)`;
+          refreshCardText(i);
+          saveState();
+        });
+      });
+
+      document.querySelectorAll('input[data-vol]').forEach(el => {
+        el.addEventListener("input", (e) => {
+          const i = Number(e.target.dataset.vol);
+          pads[i].volume = parseFloat(e.target.value);
+          e.target.previousElementSibling.textContent = `Volume (${Math.round(pads[i].volume * 100)}%)`;
+          refreshCardText(i);
+          saveState();
+        });
+      });
+
+      document.querySelectorAll('input[data-sens]').forEach(el => {
+        el.addEventListener("input", (e) => {
+          const i = Number(e.target.dataset.sens);
+          pads[i].sensitivity = parseFloat(e.target.value);
+          e.target.previousElementSibling.textContent = `Sens (${pads[i].sensitivity.toFixed(2)}x)`;
+          refreshCardText(i);
+          saveState();
+        });
+      });
+    }
+
+    const editBtn = document.getElementById("editBtn");
+    editBtn.addEventListener("click", () => {
+      editing = !editing;
+      if (!editing && learningPadIdx !== null) {
+        setLearnMode(null);
+      }
+      document.body.classList.toggle("editing", editing);
+      editBtn.textContent = editing ? "Edit Mode: ON" : "Edit Mode: OFF";
+      editBtn.classList.toggle("edit-on", editing);
+    });
+
+    const presetSelect = document.getElementById("presetSelect");
+    const presetNameInput = document.getElementById("presetNameInput");
+    const savePresetBtn = document.getElementById("savePresetBtn");
+    const deletePresetBtn = document.getElementById("deletePresetBtn");
+
+    function updatePresetList() {
+      presetSelect.innerHTML = "";
+      Object.keys(presets).forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        if (name === currentName) opt.selected = true;
+        presetSelect.appendChild(opt);
+      });
+    }
+
+    presetSelect.addEventListener("change", async () => {
+      learningPadIdx = null;
+      currentName = presetSelect.value;
+      pads = JSON.parse(JSON.stringify(presets[currentName]));
+      localStorage.setItem(CURRENT_KEY, currentName);
+      renderGrid();
+      if (editing) document.body.classList.add("editing");
+      await loadAllBuffers();
+    });
+
+    savePresetBtn.addEventListener("click", () => {
+      const typed = presetNameInput.value.trim();
+      if (typed) currentName = typed;
+      saveState();
+      updatePresetList();
+      presetNameInput.value = "";
+    });
+
+    deletePresetBtn.addEventListener("click", async () => {
+      const names = Object.keys(presets);
+      if (names.length <= 1) return;
+      learningPadIdx = null;
+      delete presets[currentName];
+      currentName = Object.keys(presets)[0];
+      pads = JSON.parse(JSON.stringify(presets[currentName]));
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+      localStorage.setItem(CURRENT_KEY, currentName);
+      updatePresetList();
+      renderGrid();
+      if (editing) document.body.classList.add("editing");
+      await loadAllBuffers();
+    });
+
+    let statusByte = 0;
+    let data1 = null;
+
+    function handleIncomingMidiNote(note, vel) {
+      if (editing && learningPadIdx !== null) {
+        const targetIdx = learningPadIdx;
+        pads[targetIdx].midiNote = note;
+        saveState();
+        learningPadIdx = null;
+        document.querySelectorAll(".pad").forEach((card) => card.classList.remove("learning"));
+        document.querySelectorAll(".learn-btn").forEach((btn) => {
+          const i = Number(btn.dataset.learn);
+          btn.classList.remove("active");
+          btn.textContent = `MIDI Learn (Key: ${pads[i].midiNote})`;
+        });
+        refreshCardText(targetIdx);
+        playPad(targetIdx, vel / 127);
+        return;
+      }
+
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i].midiNote === note) {
+          playPad(i, vel / 127);
+        }
+      }
+    }
+
+    function handleByte(b) {
+      if (b >= 0x80) {
+        if (b < 0xF0) {
+          statusByte = b;
+          data1 = null;
+        }
+        return;
+      }
+      if (!statusByte) return;
+      if (data1 === null) {
+        data1 = b;
+      } else {
+        const cmd = statusByte & 0xF0;
+        const note = data1;
+        const vel = b;
+        data1 = null;
+        if (cmd === 0x90 && vel > 0) {
+          handleIncomingMidiNote(note, vel);
+        }
+      }
+    }
+
+    const otgStatus = document.getElementById("otgStatus");
+    const connectBtn = document.getElementById("connectBtn");
+    let activeUsbDevice = null;
+
+    function setOtgConnected(label) {
+      otgStatus.textContent = `OTG: ${label}`;
+      otgStatus.classList.add("on");
+    }
+
+    function setOtgDisconnected() {
+      otgStatus.textContent = "OTG: Off";
+      otgStatus.classList.remove("on");
+    }
+
+    async function openWebUSB() {
+      if (activeUsbDevice && activeUsbDevice.opened) {
+        try { await activeUsbDevice.close(); } catch (_) {}
+      }
+
+      const device = await navigator.usb.requestDevice({
+        filters: [
+          { vendorId: 0x2341 },
+          { vendorId: 0x2A03 },
+          { vendorId: 0x1A86 },
+          { vendorId: 0x10C4 },
+          { vendorId: 0x0403 }
+        ]
+      });
+
+      activeUsbDevice = device;
+      await device.open();
+      if (device.configuration === null) {
+        await device.selectConfiguration(1);
+      }
+
+      const candidates = [];
+      const interfaces = device.configuration.interfaces || [];
+
+      for (const iface of interfaces) {
+        for (const alt of iface.alternates) {
+          const inEps = (alt.endpoints || []).filter(
+            ep => ep.direction === "in" && (ep.type === "bulk" || ep.type === "interrupt")
+          );
+          if (inEps.length > 0) {
+            let priority = 2;
+            if (alt.interfaceClass === 0x0A) priority = 0;
+            else if (alt.interfaceClass === 0xFF) priority = 1;
+            else if (alt.interfaceClass === 0x02) priority = 3;
+
+            candidates.push({
+              ifaceNum: iface.interfaceNumber,
+              altSetting: alt.alternateSetting,
+              epIn: inEps[0].endpointNumber,
+              packetSize: inEps[0].packetSize || 64,
+              priority
+            });
+          }
+        }
+      }
+
+      candidates.sort((a, b) => a.priority - b.priority);
+
+      let claimed = null;
+      let lastError = null;
+
+      for (const cand of candidates) {
+        try {
+          await device.claimInterface(cand.ifaceNum);
+          if (cand.altSetting !== 0) {
+            try { await device.selectAlternateInterface(cand.ifaceNum, cand.altSetting); } catch (_) {}
+          }
+          claimed = cand;
+          break;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      if (!claimed) {
+        for (const iface of interfaces) {
+          try {
+            await device.claimInterface(iface.interfaceNumber);
+            const alt = iface.alternates[0];
+            const ep = alt && alt.endpoints ? alt.endpoints.find(e => e.direction === "in") : null;
+            claimed = {
+              ifaceNum: iface.interfaceNumber,
+              altSetting: 0,
+              epIn: ep ? ep.endpointNumber : 1,
+              packetSize: ep ? (ep.packetSize || 64) : 64
+            };
+            break;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+      }
+
+      if (!claimed) {
+        try { await device.close(); } catch (_) {}
+        throw new Error(
+          "USB Interface අගුළු වැටී ඇත. වෙනත් Serial/MIDI apps වසා OTG කේබලය ගලවා නැවත සම්බන්ධ කරන්න. " +
+          (lastError ? `(${lastError.message})` : "")
+        );
+      }
+
+      const coding = new Uint8Array([0x00, 0xC2, 0x01, 0x00, 0, 0, 8]);
+      for (const targetIf of new Set([0, claimed.ifaceNum])) {
+        try {
+          await device.controlTransferOut({
+            requestType: "class",
+            recipient: "interface",
+            request: 0x20,
+            value: 0,
+            index: targetIf
+          }, coding);
+          await device.controlTransferOut({
+            requestType: "class",
+            recipient: "interface",
+            request: 0x22,
+            value: 3,
+            index: targetIf
+          });
+        } catch (_) {}
+      }
+
+      setOtgConnected(`${device.productName || "USB"} (IF:${claimed.ifaceNum})`);
+
+      while (device.opened) {
+        try {
+          const res = await device.transferIn(claimed.epIn, claimed.packetSize);
+          if (res && res.data && res.data.byteLength > 0) {
+            const bytes = new Uint8Array(res.data.buffer);
+            for (let i = 0; i < bytes.length; i++) handleByte(bytes[i]);
+          }
+        } catch (_) {
+          setOtgDisconnected();
+          break;
+        }
+      }
+    }
+
+    async function openWebSerial() {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      setOtgConnected("Serial");
+      const reader = port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            for (let i = 0; i < value.length; i++) handleByte(value[i]);
+          }
+        }
+      } catch (_) {
+        setOtgDisconnected();
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    connectBtn.addEventListener("click", async () => {
+      getAudioCtx();
+      try {
+        if ("usb" in navigator && /android/i.test(navigator.userAgent)) {
+          await openWebUSB();
+        } else if ("serial" in navigator) {
+          await openWebSerial();
+        } else if ("usb" in navigator) {
+          await openWebUSB();
+        } else {
+          alert("WebUSB / Web Serial not supported on this browser.");
+        }
+      } catch (err) {
+        if (err && err.name !== "NotFoundError") {
+          alert(err.message || "OTG error");
+        }
+      }
+    });
+
+    const splash = document.getElementById("splash");
+    function hideSplash() {
+      getAudioCtx();
+      splash.classList.add("done");
+    }
+    splash.addEventListener("click", hideSplash);
+    splash.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      hideSplash();
+    }, { passive: false });
+    setTimeout(hideSplash, 1200);
+
+    loadState();
+    updatePresetList();
+    renderGrid();
+    loadAllBuffers();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
